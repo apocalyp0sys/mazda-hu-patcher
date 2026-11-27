@@ -336,10 +336,10 @@ ready for GitHub Releases:
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \
     sh build-release.sh
-# dist/hu-patcher-v0.2.0.zip
+# dist/hu-patcher-v0.2.1.zip
 ```
 
-The version comes from the `VERSION` file (`v0.2.0`), then from `git describe`
+The version comes from the `VERSION` file (`v0.2.1`), then from `git describe`
 as a fallback. Override it with `VERSION`, for example:
 
 ```sh

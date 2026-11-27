@@ -21,7 +21,7 @@ patch_loader.py            discovers/validates patches/*/patch.json
 package_release.py         builds dist/hu-patcher-<version>.zip
 build-release.sh           rebuild payloads + validate + package
 run.ps1 / run.cmd          Windows Docker dispatcher for all .sh scripts
-VERSION                    current release version (v0.2.0)
+VERSION                    current release version (v0.2.1)
 CHANGELOG.md               release history
 BOOT-SPEED.md              shutdown/boot timing diagnostics
 Dockerfile                 reproducible build/test image

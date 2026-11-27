@@ -7,6 +7,8 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.2.1] - 2026-11-27
+
 ### Added
 
 - Detailed operation log. By default the patcher writes
