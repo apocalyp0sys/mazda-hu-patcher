@@ -4,7 +4,8 @@
 #
 # Covers: shell syntax, root-home resolution, boot.sh on a dedicated /home
 # mount, deferral when /home is not mounted, the userdata-source fallback,
-# the sysctl shim and preflight on the unit layout.
+# install.sh handling of an empty leftover / foreign sysctl shim, the sysctl
+# shim and preflight on the unit layout.
 #
 # Run from the patcher root in the mazda-tools container:
 #   docker run --rm --privileged -v "<patcher>:/work" -w /work mazda-tools \
@@ -242,7 +243,67 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. sysctl shim
+# 5. install.sh: empty leftover and foreign shim
+# ---------------------------------------------------------------------------
+echo
+echo "== install.sh shim handling =="
+mkdir -p "$TMPD/shim-home/root"
+rm -f /svp/bin/sysctl /svp/bin/sysctl.empty.* 2>/dev/null || true
+
+: > /svp/bin/sysctl || bad "cannot create an empty shim"
+chmod 0755 /svp/bin/sysctl 2>/dev/null || true
+out=$(UNLOCK_SKIP_MOUNT_CHECK=1 UNLOCK_HOME_DIR="$TMPD/shim-home/root" \
+    sh "$V2/preflight.sh" 2>&1); rc=$?
+printf '%s\n' "$out" | grep -q 'empty leftover at /svp/bin/sysctl' \
+    && ok "preflight accepts an empty sysctl leftover" \
+    || bad "preflight rejected an empty leftover: $out"
+[ "$rc" = "0" ] && ok "preflight rc=0 for an empty leftover" \
+    || bad "preflight rc=$rc for an empty leftover"
+
+printf '%s\n' '#!/bin/sh' 'echo foreign' >/svp/bin/sysctl
+chmod 0755 /svp/bin/sysctl 2>/dev/null || true
+FOREIGN_SHA=$(sha256sum /svp/bin/sysctl | awk '{ print $1 }')
+out=$(UNLOCK_SKIP_MOUNT_CHECK=1 UNLOCK_HOME_DIR="$TMPD/shim-home/root" \
+    sh "$V2/preflight.sh" 2>&1); rc=$?
+printf '%s\n' "$out" | grep -q 'foreign file exists at /svp/bin/sysctl' \
+    && ok "preflight reports a non-empty foreign shim" \
+    || bad "preflight missed the foreign shim: $out"
+printf '%s\n' "$out" | grep -q 'size=' \
+    && ok "preflight foreign message includes file details" \
+    || bad "preflight foreign message lacks details: $out"
+[ "$rc" != "0" ] && ok "preflight fails on a foreign shim" \
+    || bad "preflight accepted a foreign shim"
+
+out=$(UNLOCK_SKIP_MOUNT_CHECK=1 sh "$V2/install.sh" \
+    --key "$TMPD/bootstrap_key.pub" 2>&1); rc=$?
+[ "$rc" != "0" ] && ok "install refuses a non-empty foreign shim" \
+    || bad "install accepted a non-empty foreign shim"
+[ "$(sha256sum /svp/bin/sysctl | awk '{ print $1 }')" = "$FOREIGN_SHA" ] \
+    && ok "foreign shim was not modified" \
+    || bad "foreign shim was modified"
+
+: > /svp/bin/sysctl
+chmod 0755 /svp/bin/sysctl 2>/dev/null || true
+out=$(UNLOCK_SKIP_MOUNT_CHECK=1 sh "$V2/install.sh" \
+    --key "$TMPD/bootstrap_key.pub" 2>&1); rc=$?
+[ "$rc" = "0" ] && ok "install succeeds with an empty shim leftover" \
+    || bad "install failed with an empty leftover: $out"
+[ -s /svp/bin/sysctl ] && grep -q 'operator-unlock-shim-v2' /svp/bin/sysctl 2>/dev/null \
+    && ok "real shim installed after backing up the empty file" \
+    || bad "shim was not installed"
+printf '%s\n' "$out" | grep -q 'backed up empty' \
+    && ok "install reports the empty-file backup" \
+    || bad "install did not report the backup: $out"
+BACKUP=$(ls /svp/bin/sysctl.empty.* 2>/dev/null | head -n 1)
+[ -n "$BACKUP" ] && ok "empty shim backed up ($BACKUP)" \
+    || bad "no empty-shim backup created"
+if [ -n "$BACKUP" ]; then
+    [ ! -s "$BACKUP" ] && ok "backup file is empty" \
+        || bad "backup file is not empty"
+fi
+
+# ---------------------------------------------------------------------------
+# 6. sysctl shim
 # ---------------------------------------------------------------------------
 echo
 echo "== sysctl shim =="

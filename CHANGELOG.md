@@ -7,6 +7,23 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.2.2] - 2026-12-18
+
+### Added
+
+- Bootstrap failure diagnostics. When preflight, install, staged-key
+  verification or the root wait fails, the patcher collects and prints
+  `/svp/bin`, `/svp/unlock`, `stat /svp/bin/sysctl` and
+  `/svp/unlock/last.log` over the `media` account.
+
+### Fixed
+
+- A regular zero-byte `/svp/bin/sysctl` no longer blocks the bootstrap.
+  `preflight.sh` reports it as an empty leftover, and `install.sh` backs it up
+  to `/svp/bin/sysctl.empty.<timestamp>` before installing the shim. A
+  non-empty foreign file is still refused. Foreign-file messages now include
+  size, mode, owner and the first bytes of the file for diagnosis.
+
 ## [v0.2.1] - 2026-11-27
 
 ### Added

@@ -195,7 +195,12 @@ root-key prompt). The patcher uses the bundled payload in `bootstrap/v2`:
    Enter at the `ssh` prompt).
 2. A key is generated or reused, and the bootstrap payload is copied to
    `/tmp/hu_patcher_v2`.
-3. `preflight.sh` and `install.sh --key ...` are run as `media`.
+3. `preflight.sh` and `install.sh --key ...` are run as `media`. A zero-byte
+   `/svp/bin/sysctl` leftover is backed up to `/svp/bin/sysctl.empty.<timestamp>`
+   and replaced; a non-empty foreign file is refused with size/owner/mode details.
+   If preflight, install or the root wait fails, the patcher prints
+   `/svp/bin`, `/svp/unlock`, `stat /svp/bin/sysctl` and `/svp/unlock/last.log`
+   collected over `media`.
 4. The staged key is read back from `/svp/unlock/authorized_key.pub` and
    compared with the local public key; the `/home` mount layout is reported.
 5. The patcher prints the manual reboot instruction:
@@ -336,10 +341,10 @@ ready for GitHub Releases:
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \
     sh build-release.sh
-# dist/hu-patcher-v0.2.1.zip
+# dist/hu-patcher-v0.2.2.zip
 ```
 
-The version comes from the `VERSION` file (`v0.2.1`), then from `git describe`
+The version comes from the `VERSION` file (`v0.2.2`), then from `git describe`
 as a fallback. Override it with `VERSION`, for example:
 
 ```sh

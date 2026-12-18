@@ -12,6 +12,11 @@ root access is not available yet:
 `install.sh` requires an explicit `--key FILE`. The patcher always passes its
 own public key (`bootstrap_key.pub`); no key is bundled with the repository.
 
+A regular zero-byte `/svp/bin/sysctl` is treated as a stale leftover: `install.sh`
+renames it to `/svp/bin/sysctl.empty.<timestamp>` and installs the real shim.
+A non-empty foreign file is still refused. Both `preflight.sh` and `install.sh`
+report the size, mode, owner and first bytes of a foreign file.
+
 `boot.sh` derives root's home from `/etc/passwd` (normally `/home/root`). It
 writes the key only when that home is on a mounted filesystem:
 

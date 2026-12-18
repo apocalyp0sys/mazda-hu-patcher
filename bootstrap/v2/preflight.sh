@@ -43,6 +43,17 @@ ok()   { printf 'OK    %s\n' "$*"; }
 warn() { printf 'WARN  %s\n' "$*"; }
 bad()  { printf 'FAIL  %s\n' "$*"; fail=1; }
 
+describe_file() {
+    p=$1
+    info=$(stat -c 'size=%s mode=%a' "$p" 2>/dev/null || echo "stat failed")
+    owner=$(ls -ld "$p" 2>/dev/null | awk '{ print $3 ":" $4 }')
+    [ -n "$owner" ] && info="$info owner=$owner"
+    headtxt=$(head -c 32 "$p" 2>/dev/null | tr '\r\n' '  ' | tr -cd '[:print:]' || true)
+    [ -n "$headtxt" ] && info="$info head=\"$headtxt\""
+    printf '%s' "$info"
+    return 0
+}
+
 echo "== preflight: operator unlock v2 / variant B =="
 
 # --- SVP tree --------------------------------------------------------------
@@ -104,11 +115,15 @@ SHIM=$SVP_DIR/bin/sysctl
 if [ -L "$SHIM" ]; then
     ok "shim present as symlink -> $(readlink "$SHIM" 2>/dev/null)"
 elif [ -f "$SHIM" ]; then
-    if grep -q 'operator-unlock-shim-v2' "$SHIM" 2>/dev/null; then
+    if [ ! -s "$SHIM" ]; then
+        ok "empty leftover at $SHIM: $(describe_file "$SHIM") (will be backed up during install)"
+    elif grep -q 'operator-unlock-shim-v2' "$SHIM" 2>/dev/null; then
         ok "shim present as script (pending first boot)"
     else
-        bad "foreign file exists at $SHIM"
+        bad "foreign file exists at $SHIM ($(describe_file "$SHIM"))"
     fi
+elif [ -e "$SHIM" ]; then
+    bad "foreign file exists at $SHIM ($(describe_file "$SHIM"))"
 else
     ok "shim absent (ready to install)"
 fi

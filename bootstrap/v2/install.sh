@@ -20,6 +20,7 @@ umask 022
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 SVP_DIR=${UNLOCK_SVP:-/svp}
 KEY_SRC=
+EMPTY_SHIM=0
 
 usage() {
     cat <<'EOF'
@@ -38,6 +39,17 @@ die() {
 
 warn() {
     printf 'WARN: %s\n' "$*" >&2
+}
+
+describe_file() {
+    p=$1
+    info=$(stat -c 'size=%s mode=%a' "$p" 2>/dev/null || echo "stat failed")
+    owner=$(ls -ld "$p" 2>/dev/null | awk '{ print $3 ":" $4 }')
+    [ -n "$owner" ] && info="$info owner=$owner"
+    headtxt=$(head -c 32 "$p" 2>/dev/null | tr '\r\n' '  ' | tr -cd '[:print:]' || true)
+    [ -n "$headtxt" ] && info="$info head=\"$headtxt\""
+    printf '%s' "$info"
+    return 0
 }
 
 while [ $# -gt 0 ]; do
@@ -139,10 +151,14 @@ if [ -e "$SHIM" ] || [ -L "$SHIM" ]; then
             /sbin/sysctl|/usr/sbin/sysctl|/bin/sysctl|/bin/busybox.nosuid|/bin/busybox) ;;
             *) die "foreign symlink exists: $SHIM -> $TARGET" ;;
         esac
-    elif grep -q 'operator-unlock-shim-v2' "$SHIM" 2>/dev/null; then
+    elif [ -f "$SHIM" ] && [ ! -s "$SHIM" ]; then
+        # A zero-byte regular file is a known stale leftover (for example an
+        # interrupted manual copy).  It is backed up right before the install.
+        EMPTY_SHIM=1
+    elif [ -f "$SHIM" ] && grep -q 'operator-unlock-shim-v2' "$SHIM" 2>/dev/null; then
         :
     else
-        die "foreign file exists: $SHIM (refusing to overwrite)"
+        die "foreign file exists: $SHIM ($(describe_file "$SHIM")); refusing to overwrite"
     fi
 fi
 
@@ -175,10 +191,24 @@ TMP_KEY=
 # --- install the sysctl shim (last, atomically) ----------------------------
 TMP_SHIM=$SVP_DIR/bin/.sysctl.unlock.$$
 normalize "$SCRIPT_DIR/sysctl-shim.sh" "$TMP_SHIM" || die "cannot write $TMP_SHIM"
+[ -s "$TMP_SHIM" ] || die "empty source in $TMP_SHIM"
 chmod 0755 "$TMP_SHIM" 2>/dev/null || true
 sh -n "$TMP_SHIM" 2>/dev/null || die "syntax error in $TMP_SHIM"
 FIRST=$(head -n 1 "$TMP_SHIM" 2>/dev/null || true)
 [ "$FIRST" = '#!/bin/sh' ] || die "bad shebang in $TMP_SHIM"
+if [ "$EMPTY_SHIM" = "1" ]; then
+    if [ -f "$SHIM" ] && [ ! -L "$SHIM" ] && [ ! -s "$SHIM" ]; then
+        TS=$(date +%Y%m%d-%H%M%S 2>/dev/null || echo now)
+        BACKUP=$SVP_DIR/bin/sysctl.empty.$TS
+        if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then
+            BACKUP=$BACKUP.$$
+        fi
+        mv -f "$SHIM" "$BACKUP" || die "cannot back up empty $SHIM"
+        echo "[i] backed up empty $SHIM -> $BACKUP"
+    else
+        die "refusing: $SHIM changed while installing"
+    fi
+fi
 mv -f "$TMP_SHIM" "$SHIM" || die "cannot install $SHIM"
 TMP_SHIM=
 [ -x "$SHIM" ] || die "$SHIM is not executable"

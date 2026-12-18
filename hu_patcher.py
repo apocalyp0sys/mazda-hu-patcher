@@ -2491,6 +2491,24 @@ def verify_bootstrap(ssh, pub):
     return True
 
 
+def print_bootstrap_diagnostics(ssh):
+    """Collect bootstrap state over media; used after a failed attempt."""
+    print()
+    print("Bootstrap diagnostics (media):")
+    command = ("echo '== /svp/bin =='; ls -la /svp/bin 2>&1; "
+               "echo '== /svp/unlock =='; ls -la /svp/unlock 2>&1; "
+               "echo '== /svp/bin/sysctl =='; stat /svp/bin/sysctl 2>&1; "
+               "echo '== /svp/unlock/last.log =='; "
+               "cat /svp/unlock/last.log 2>&1")
+    r = ssh.run("media", command, batch=False, timeout=120)
+    text = (r.stdout or "").strip()
+    if not text:
+        print("  (no output)")
+        return
+    for line in text.splitlines():
+        print("  %s" % line)
+
+
 def bootstrap_root(ssh, args, assume_media=False):
     print()
     print("Root access is not available.")
@@ -2559,6 +2577,7 @@ def bootstrap_root(ssh, args, assume_media=False):
             print("ERROR: preflight failed; nothing installed.")
             if attempt < 3 and ask_yes("Retry preflight?", True):
                 continue
+            print_bootstrap_diagnostics(ssh)
             return False
 
         print("Installing bootstrap (media, attempt %d/3) ..." % attempt)
@@ -2570,10 +2589,12 @@ def bootstrap_root(ssh, args, assume_media=False):
             print("       never changes boot/kernel files); you can retry.")
             if attempt < 3 and ask_yes("Retry install?", True):
                 continue
+            print_bootstrap_diagnostics(ssh)
             return False
         break
 
     if not verify_bootstrap(ssh, pub):
+        print_bootstrap_diagnostics(ssh)
         return False
 
     print()
@@ -2594,6 +2615,7 @@ def bootstrap_root(ssh, args, assume_media=False):
         if ask_yes("Root still not available. Wait another 300 s?", True):
             ok = wait_root(ssh, timeout=300)
     if not ok:
+        print_bootstrap_diagnostics(ssh)
         print("ERROR: root access did not come up. Check the HU and rerun.")
         return False
     return True
