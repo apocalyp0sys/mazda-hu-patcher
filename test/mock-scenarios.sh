@@ -84,6 +84,7 @@ check "no-root: A installed" grep -q 'A (GPS)   : patched' "$OUT"
 check "no-root: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "no-root: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "no-root: D installed" grep -Eq '^  D +: patched' "$OUT"
+check "no-root: E installed" grep -Eq '^  E +: patched' "$OUT"
 check_first_apply "no-root: Fast Login first" "D) Fast Login"
 check "no-root: timezone +3" grep -q 'Etc/GMT-3' "$OUT"
 check_calls "no-root" 45
@@ -94,6 +95,7 @@ check "root-one: A rolled back" grep -q 'A (GPS)   : original' "$OUT"
 check "root-one: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "root-one: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "root-one: D installed" grep -Eq '^  D +: patched' "$OUT"
+check "root-one: E installed" grep -Eq '^  E +: patched' "$OUT"
 check_first_apply "root-one: Fast Login first" "D) Fast Login"
 check "root-one: timezone restored" grep -q 'timezone  : Asia/Shanghai' "$OUT"
 check_calls "root-one" 30
@@ -104,6 +106,7 @@ check "conflict: A installed" grep -q 'A (GPS)   : patched' "$OUT"
 check "conflict: B conflict" grep -q 'B (touch) : unknown' "$OUT"
 check "conflict: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "conflict: D installed" grep -Eq '^  D +: patched' "$OUT"
+check "conflict: E installed" grep -Eq '^  E +: patched' "$OUT"
 check "conflict: conflict message" grep -q 'Skipping: unknown file version' "$OUT"
 check_calls "conflict" 42
 
@@ -113,6 +116,7 @@ check "manual-reboot: A installed" grep -q 'A (GPS)   : patched' "$OUT"
 check "manual-reboot: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "manual-reboot: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "manual-reboot: D installed" grep -Eq '^  D +: patched' "$OUT"
+check "manual-reboot: E installed" grep -Eq '^  E +: patched' "$OUT"
 check "manual-reboot: manual instruction" grep -q 'hold Music, Favorite' "$OUT"
 check "manual-reboot: diag mode" grep -q "End Diag Mode" "$OUT"
 check_calls "manual-reboot" 45
@@ -133,6 +137,7 @@ check_calls "newer" 5
 run_scenario rollback-all
 check "rollback-all: A removed" grep -q 'A (GPS)   : original' "$OUT"
 check "rollback-all: D removed" grep -q 'D         : original' "$OUT"
+check "rollback-all: E removed" grep -Eq '^  E +: original' "$OUT"
 check_first_apply "rollback-all: normal first" "A) GPS/timezone"
 check_last_apply "rollback-all: Fast Login last" "D) Fast Login"
 check_calls "rollback-all" 40

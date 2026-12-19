@@ -28,7 +28,7 @@ Dockerfile                 reproducible build/test image
 patches/
   build.sh                 update.bin -> all payloads
   build_patches.py         manifest-driven payload builder
-  extract_update.py        extract fs4 from update.bin
+  extract_update.py        extract fs3/fs4 from update.bin
   <patch>/
     patch.json             patch manifest
     hook.py                optional per-patch behavior

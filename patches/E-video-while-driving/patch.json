@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "E",
+  "key": "video",
+  "name": "video while driving (sv.video)",
+  "version": "1.0.0",
+  "description": "Bypass speed_limited in sv.video: GetSpeedLimitedStatus always returns false and SetSpeedLimitedStatus is a no-op (video keeps playing while moving).",
+  "order": 50,
+  "enabled": true,
+  "target": "/storage/app/sv.video/bin/video",
+  "backup_name": "video",
+  "original": "video.orig",
+  "patched": "video.patched",
+  "sha256": {
+    "original": "98907ecffd4007e67a2137b8c893f2827da8b910a0273304a6607eddcaf44519",
+    "patched": "6956d0dba57bd09a0f6f1df55710fd4f0bb20587c29624f7eedaf15cded93548"
+  },
+  "build": {
+    "fs": "fs3",
+    "source": "/app/sv.video/bin/video",
+    "tool": "patch_video_speedlimit.py"
+  }
+}

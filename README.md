@@ -32,8 +32,9 @@ docker build -t mazda-tools .
 3. Shows the status of all discovered patches, for example:
    - **A) GPS/timezone** — `/svp/lib/libsvp_basic.so`;
    - **B) touch while driving** — `/svp/bin/svp.svc.engineering`;
-   - **C) Callfix (loudness)** — re-asserts loudness OFF after a phone call;
-   - **D) Fast Login** — masks `lightmediascanner.service` for root.
+   - **C) Callfix (loudness)** - re-asserts loudness OFF after a phone call;
+   - **D) Fast Login** - masks `lightmediascanner.service` for root;
+   - **E) video while driving** - `/storage/app/sv.video/bin/video`.
 4. Shows a checkbox menu:
    - `[ ]` / `[x]` — not selected / selected; `[-]` — conflict;
    - numbers toggle a patch, `a` selects all, `n` clears, Enter applies,
@@ -77,6 +78,8 @@ Select patches (numbers toggle, a=all, n=none, Enter=apply, q=quit):
   [ ] 3) C) Callfix (loudness)                 Not installed
         install
   [ ] 4) D) Fast Login                         Not installed
+        install
+  [ ] 5) E) video while driving (sv.video)      Not installed
         install
 Toggle: 1 3
 ...
@@ -284,6 +287,25 @@ If `media` has a non-empty password:
 - Rollback: removes the symlink. Parent directories are left in place.
 - Takes effect on the next root login, or after a reboot.
 
+### E) video while driving
+
+- File: `/storage/app/sv.video/bin/video` (storage partition, not `/svp`).
+- Original: `98907ecffd4007e67a2137b8c893f2827da8b910a0273304a6607eddcaf44519`
+- Patch: `6956d0dba57bd09a0f6f1df55710fd4f0bb20587c29624f7eedaf15cded93548`
+- Change: 12 bytes at two sites in `sv.video`:
+  - `0x81580` `SVPVbusProxy::GetSpeedLimitedStatus()`:
+    `fd 7b bc a9 a2 00 00 b0` -> `00 00 80 52 c0 03 5f d6`
+    (`mov w0,#0 ; ret`), so the app always sees "not speed limited";
+  - `0x658C0` `SVPVideoEvent::SetSpeedLimitedStatus(bool)`:
+    `fd 7b b8 a9` -> `c0 03 5f d6` (`ret`), so the vbus
+    `OnSpeedLimitedEvent(true)` no longer activates `SubModule_SpeedLimit`
+    or hides the video surface with `op-hide`.
+- Scope: only the video app is unlocked; `speed_limited` for all other
+  consumers in `svp.svc.vbus` is unchanged. The touch patch (B) remains
+  separate.
+- Rollback: restores the original `sv.video` binary from the verified
+  backup. Restart the video app or reboot to activate.
+
 ## Payload files and rebuild
 
 Every patch is a self-contained directory with a `patch.json` manifest.
@@ -326,8 +348,8 @@ uses the same flag for its parent directories. A patch can
 optionally provide `hook.py` for extra behavior (the timezone logic is
 implemented this way) and `verify.sh` for patch-specific tests.
 
-Payloads are reproduced from the official `update.bin` (fs4 `/svp`, offset
-`0x4947FA37`) by `patches/build.sh`. See
+Payloads are reproduced from the official `update.bin` (fs3 `/storage`, offset
+`0x35AE8DED`, and fs4 `/svp`, offset `0x4947FA37`) by `patches/build.sh`. See
 [`patches/README.md`](patches/README.md) for the manifest format and the
 "Adding a patch" guide.
 
@@ -347,10 +369,10 @@ ready for GitHub Releases:
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \
     sh build-release.sh
-# dist/hu-patcher-v0.2.4.zip
+# dist/hu-patcher-v0.3.0.zip
 ```
 
-The version comes from the `VERSION` file (`v0.2.4`), then from `git describe`
+The version comes from the `VERSION` file (`v0.3.0`), then from `git describe`
 as a fallback. Override it with `VERSION`, for example:
 
 ```sh
@@ -555,7 +577,7 @@ GPS `setZoneTime -> setSystemTime` disassembly check) and verifies that every
 build tool reproduces its payload files.
 
 To verify a full rebuild from `update.bin` (may take a while: it reads
-1 GiB of fs4):
+300 MiB of fs3 and 1 GiB of fs4):
 
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \

@@ -3,9 +3,10 @@
 # build.sh -- reproduce all patch payloads from an official update.bin.
 #
 # Pipeline:
-#   1. extract the fs4 (/svp) ext4 image from update.bin at 0x4947FA37;
+#   1. extract the fs3 (/storage) and fs4 (/svp) ext4 images from update.bin;
 #   2. for every patches/*/patch.json with a "build" section:
-#        - extract the original file with debugfs;
+#        - extract the original file from the image named by build.fs
+#          (default fs4) with debugfs;
 #        - verify sha256.original;
 #        - run the patch tool with --out;
 #        - verify sha256.patched;
@@ -41,13 +42,15 @@ fi
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/hu_patcher_build.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT INT TERM HUP
 
-echo "== [1/2] extract fs4 (/svp) from $UPDATE =="
-python3 "$HERE/extract_update.py" "$UPDATE" "$TMP/fs4_1GB.img"
+echo "== [1/2] extract fs3 (/storage) and fs4 (/svp) from $UPDATE =="
+python3 "$HERE/extract_update.py" "$UPDATE" "$TMP/fs3_314MB.img" --fs fs3
+python3 "$HERE/extract_update.py" "$UPDATE" "$TMP/fs4_1GB.img" --fs fs4
 
 echo
 echo "== [2/2] build manifest-driven payloads =="
 python3 "$HERE/build_patches.py" \
-    --image "$TMP/fs4_1GB.img" \
+    --image "fs3=$TMP/fs3_314MB.img" \
+    --image "fs4=$TMP/fs4_1GB.img" \
     --patches-dir "$HERE" \
     --out-dir "$OUT"
 

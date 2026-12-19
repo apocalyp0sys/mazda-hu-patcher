@@ -2,12 +2,17 @@
 # ---------------------------------------------------------------------------
 # build_patches.py -- rebuild all manifest-driven patch payloads.
 #
-# Reads patch manifests, extracts the original file from the fs4 image with
-# debugfs, runs each patch tool with "--out", and verifies the known hashes.
+# Reads patch manifests, extracts the original file from the filesystem image
+# named by build.fs (default fs4) with debugfs, runs each patch tool with
+# "--out", and verifies the known hashes.
 #
 # Usage:
 #   python3 patches/build_patches.py --image fs4_1GB.img \
+#       [--image fs3=fs3_314MB.img] \
 #       --patches-dir patches [--out-dir DIR] [--only KEY]
+#
+# --image may be repeated.  A plain path selects fs4 (backward compatible);
+# use FS=PATH to supply other filesystems such as fs3.
 # ---------------------------------------------------------------------------
 import argparse
 import hashlib
@@ -43,13 +48,16 @@ def extract_with_debugfs(image, source, dest):
                          (source, image, (result.stdout or "").strip()))
 
 
-def build_file(patch, file_spec, index, image, out_root, work):
+def build_file(patch, file_spec, index, images, out_root, work):
     build = file_spec.get("build")
     if not build:
         return
-    if build.get("fs", "fs4") != "fs4":
-        raise SystemExit("ERROR: patch %s file %d uses unsupported fs %r" %
-                         (patch["id"], index, build.get("fs")))
+    fs = build.get("fs", "fs4")
+    image = images.get(fs)
+    if image is None:
+        raise SystemExit("ERROR: patch %s file %d uses fs %r, "
+                         "but no --image %s=PATH was supplied" %
+                         (patch["id"], index, fs, fs))
 
     source = build.get("source")
     tool = Path(build["tool"])
@@ -102,9 +110,30 @@ def build_file(patch, file_spec, index, image, out_root, work):
           (patch["id"], index, file_spec["target"], patched_out))
 
 
+def parse_images(values):
+    images = {}
+    for value in values:
+        if "=" in value:
+            fs, path = value.split("=", 1)
+            fs = fs.strip()
+            if not fs:
+                raise SystemExit("ERROR: empty filesystem name in --image %r" %
+                                 value)
+        else:
+            fs, path = "fs4", value
+        if fs in images:
+            raise SystemExit("ERROR: duplicate --image for %s" % fs)
+        image = Path(path)
+        if not image.is_file():
+            raise SystemExit("ERROR: image not found: %s" % image)
+        images[fs] = image
+    return images
+
+
 def main():
     ap = argparse.ArgumentParser(description="Rebuild manifest-driven payloads")
-    ap.add_argument("--image", required=True, help="fs4 ext4 image")
+    ap.add_argument("--image", action="append", required=True,
+                    help="ext4 image, optionally FS=PATH (default fs4); repeatable")
     ap.add_argument("--patches-dir", default=str(HERE),
                     help="directory containing patch subdirectories")
     ap.add_argument("--out-dir", default=None,
@@ -113,9 +142,7 @@ def main():
                     help="build only the patch with this key or id")
     args = ap.parse_args()
 
-    image = Path(args.image)
-    if not image.is_file():
-        raise SystemExit("ERROR: image not found: %s" % image)
+    images = parse_images(args.image)
 
     patches_dir = Path(args.patches_dir).resolve()
     out_root = Path(args.out_dir).resolve() if args.out_dir else patches_dir
@@ -136,7 +163,7 @@ def main():
                           (patch["id"], index, file_spec["target"]))
                     continue
                 if file_spec.get("build"):
-                    build_file(patch, file_spec, index, image,
+                    build_file(patch, file_spec, index, images,
                                out_root, work)
                 else:
                     print("[i] %s file %d (%s) has no build section; "

@@ -33,11 +33,17 @@ patcher/
     │   ├── verify.sh
     │   ├── svp-callfix
     │   └── svp-callfix.service
-    └── D-fast-login/
+    ├── D-fast-login/
+    │   ├── patch.json
+    │   ├── hook.py
+    │   ├── README.md
+    │   └── verify.sh
+    └── E-video-while-driving/
         ├── patch.json
-        ├── hook.py
-        ├── README.md
-        └── verify.sh
+        ├── patch_video_speedlimit.py
+        ├── verify.sh
+        ├── video.orig
+        └── video.patched
 ```
 
 ## Manifest format
@@ -134,7 +140,7 @@ Per file:
 | `verify` | optional byte-window check for `replace` (`offset`, `from`, `to`) |
 | `mode` | optional permissions for `create`, for example `"0644"` |
 | `create_dirs` | if `true`, create missing parent directories for `create`/`symlink` (default: `false`) |
-| `build` | optional rule for rebuilding from `fs4` |
+| `build` | optional rule for rebuilding from the filesystem named by `build.fs` (`fs4` default; `fs3` for `/storage`) |
 
 Paths inside the manifest must be relative and stay inside the patch directory.
 Duplicate `id`, `key` or `target` values are rejected.
@@ -231,7 +237,8 @@ patcher root:
 
 For every manifest with a `build` section, `build_patches.py`:
 
-1. extracts the source file from `fs4` with `debugfs`;
+1. extracts the source file from the image named by `build.fs` (`fs4`
+   default, `fs3` for `/storage`) with `debugfs`;
 2. verifies `sha256.original` (when `source` is present);
 3. runs `build.tool` as `python3 <tool> <original> --out <patched>`, or
    `python3 <tool> --out <patched>` when there is no source;

@@ -42,7 +42,7 @@ SCENARIOS = {
         "answers": [
             "y",        # bootstrap via media?
             "",         # manual reboot prompt after bootstrap
-            "1 2 3 4",  # select all patches
+            "1 2 3 4 5",  # select all patches
             "",         # apply the selection
             "+3",       # timezone for A
             "",         # final manual reboot
@@ -58,7 +58,7 @@ SCENARIOS = {
         "orig_localtime": "/usr/share/zoneinfo/Asia/Shanghai",
         "orig_timezone": "Asia/Shanghai",
         "answers": [
-            "1 2 3 4",  # A rollback, B/C/D install
+            "1 2 3 4 5",  # A rollback, B/C/D/E install
             "",         # apply the selection
             "",         # final manual reboot
         ],
@@ -73,7 +73,7 @@ SCENARIOS = {
         "answers": [
             "y",        # bootstrap via media?
             "",         # manual reboot prompt after bootstrap
-            "1 2 3 4",  # select all; B is skipped as conflict
+            "1 2 3 4 5",  # select all; B is skipped as conflict
             "",         # apply the selection
             "+3",       # timezone for A
             "",         # final manual reboot
@@ -89,7 +89,7 @@ SCENARIOS = {
         "answers": [
             "y",        # bootstrap via media?
             "",         # manual reboot prompt after bootstrap
-            "1 2 3 4",  # select all patches
+            "1 2 3 4 5",  # select all patches
             "",         # apply the selection
             "+3",       # timezone for A
             "",         # final manual reboot
@@ -102,6 +102,7 @@ SCENARIOS = {
         "touch": "patched",
         "callfix": "patched",
         "login": "patched",
+        "video": "patched",
         "old_hashes": {
             "callfix": {
                 "/svp/bin/svp-callfix": "a" * 64,
@@ -124,6 +125,7 @@ SCENARIOS = {
         "touch": "patched",
         "callfix": "patched",
         "login": "patched",
+        "video": "patched",
         "state_versions": {"callfix": "9.9.9"},
         "localtime": "/usr/share/zoneinfo/Asia/Shanghai",
         "timezone": "Asia/Shanghai",
@@ -138,10 +140,11 @@ SCENARIOS = {
         "touch": "patched",
         "callfix": "patched",
         "login": "patched",
+        "video": "patched",
         "localtime": "/usr/share/zoneinfo/Asia/Shanghai",
         "timezone": "Asia/Shanghai",
         "answers": [
-            "1 2 3 4",  # select all for removal
+            "1 2 3 4 5",  # select all for removal
             "",         # apply
             "",         # final manual reboot
         ],

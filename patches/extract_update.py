@@ -3,8 +3,9 @@
 # extract_update.py -- extract an ext4 filesystem image from update.bin.
 #
 # update.bin is a Mazda CMU update container.  The four real ext4 filesystems
-# start at fixed offsets; we only need fs4 (the /svp partition), which holds
-# libsvp_basic.so and svp.svc.engineering.
+# start at fixed offsets; the patcher needs fs4 (/svp), which holds
+# libsvp_basic.so and svp.svc.engineering, and fs3 (/storage), which holds
+# the bundled apps such as sv.video.
 #
 # The script reads the ext4 superblock at the expected offset, derives the
 # real image size from the block count, and copies exactly that many bytes.

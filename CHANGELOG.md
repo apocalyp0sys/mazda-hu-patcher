@@ -7,6 +7,17 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-18
+
+### Added
+
+- `E) video while driving` patch: unlocks video playback in `sv.video`
+  (`/storage/app/sv.video/bin/video`) by bypassing `speed_limited` in
+  `GetSpeedLimitedStatus` and `SetSpeedLimitedStatus`; independent of the
+  vbus `speed_limited` source and of the touch patch.
+- Payload builder supports `fs3` (`/storage`) sources in addition to `fs4`
+  (`/svp`); `patches/build.sh` extracts both filesystem images.
+
 ## [v0.2.4] - 2026-12-19
 
 ### Fixed
