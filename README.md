@@ -198,16 +198,22 @@ root-key prompt). The patcher uses the bundled payload in `bootstrap/v2`:
 3. `preflight.sh` and `install.sh --key ...` are run as `media`. A zero-byte
    `/svp/bin/sysctl` leftover is backed up to `/svp/bin/sysctl.empty.<timestamp>`
    and replaced; a non-empty foreign file is refused with size/owner/mode details.
+   `install.sh` verifies the installed shim is non-empty and calls `sync`
+   before the manual reboot.
    If preflight, install or the root wait fails, the patcher prints
-   `/svp/bin`, `/svp/unlock`, `stat /svp/bin/sysctl` and `/svp/unlock/last.log`
-   collected over `media`.
+   `/svp/bin`, `/svp/unlock`, `stat /svp/bin/sysctl`, its size and marker
+   count, the `sysctl.empty.*` backups and `/svp/unlock/last.log` collected
+   over `media`.
 4. The staged key is read back from `/svp/unlock/authorized_key.pub` and
    compared with the local public key; the `/home` mount layout is reported.
 5. The patcher prints the manual reboot instruction:
    `To reboot, hold Music, Favorite (Star) and Volume On/Off buttons for
    5 seconds, then select 'End Diag Mode'`.
    It never issues a reboot command. After you press Enter it waits for the
-   boot id to change and for root.
+   boot id to change and for root. If root login is still denied, it checks
+   `/svp/bin/sysctl` over `media`; when the shim became empty, missing or
+   foreign after the reboot, it prints bootstrap diagnostics and stops early
+   instead of waiting for the root timeout.
 
 If `media` has a non-empty password:
 
@@ -341,10 +347,10 @@ ready for GitHub Releases:
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \
     sh build-release.sh
-# dist/hu-patcher-v0.2.2.zip
+# dist/hu-patcher-v0.2.4.zip
 ```
 
-The version comes from the `VERSION` file (`v0.2.2`), then from `git describe`
+The version comes from the `VERSION` file (`v0.2.4`), then from `git describe`
 as a fallback. Override it with `VERSION`, for example:
 
 ```sh

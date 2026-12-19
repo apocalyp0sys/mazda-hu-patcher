@@ -438,6 +438,9 @@ class MockSsh:
                          "/dev/mmcblk0p6 /home ext4 rw 0 0\n")
             return self._res(1, "No such file or directory\n")
 
+        if user == "media" and cmd == hp.BOOTSTRAP_SHIM_PROBE.strip():
+            return self._res(0, "kind=file\nsize=4345\nmarker=yes\n")
+
         if user == "root" and "/etc/passwd" in cmd and "root" in cmd:
             return self._res(0, "/home/root\n")
 

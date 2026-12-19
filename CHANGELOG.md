@@ -7,6 +7,38 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.2.4] - 2026-12-19
+
+### Fixed
+
+- Flush filesystem changes (`sync`) after timezone install/rollback
+  (`/etc/localtime`, `/etc/timezone`) and after patch state writes/removals,
+  so an abrupt reboot cannot lose them after the target files were already
+  persisted.
+- Patch state files are now written atomically via a temporary file and
+  rename before syncing.
+- `bootstrap/v2/sysctl-shim.sh` syncs after replacing itself with the real
+  `sysctl` symlink, so the replacement survives the next boot.
+
+## [v0.2.3] - 2026-12-19
+
+### Fixed
+
+- `bootstrap/v2/install.sh` calls `sync` after installing the bootstrap
+  payload and verifies that `/svp/bin/sysctl` is still a non-empty shim with
+  the expected marker. This prevents the shim from reappearing as a
+  zero-byte file after an abrupt "End Diag Mode" reboot.
+- After the bootstrap reboot the patcher re-checks `/svp/bin/sysctl` over
+  `media`. If root login is still denied and the shim is empty, missing or
+  foreign, it stops early with diagnostics instead of waiting up to 15
+  minutes for root.
+
+### Changed
+
+- Bootstrap diagnostics now include `wc -c /svp/bin/sysctl`,
+  `grep -c operator-unlock-shim-v2`, the `sysctl.empty.*` backups and the
+  shim state after reboot.
+
 ## [v0.2.2] - 2026-12-18
 
 ### Added

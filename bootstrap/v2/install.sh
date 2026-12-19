@@ -212,6 +212,14 @@ fi
 mv -f "$TMP_SHIM" "$SHIM" || die "cannot install $SHIM"
 TMP_SHIM=
 [ -x "$SHIM" ] || die "$SHIM is not executable"
+[ -s "$SHIM" ] || die "$SHIM is empty after install"
+grep -q 'operator-unlock-shim-v2' "$SHIM" 2>/dev/null \
+    || die "$SHIM does not contain the bootstrap shim"
+
+# Flush boot.sh, the public key and the shim before the operator power-cycles
+# the unit.  Without sync an abrupt "End Diag Mode" reboot may leave the shim
+# as a zero-byte file, so the next boot never runs boot.sh.
+sync 2>/dev/null || true
 
 # --- report ----------------------------------------------------------------
 echo "[+] installed: $BOOT"

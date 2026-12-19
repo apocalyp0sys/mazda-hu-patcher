@@ -505,6 +505,37 @@ def self_test_versioning():
     return ok
 
 
+def self_test_bootstrap_shim_state():
+    ok = True
+    cases = [
+        ("kind=file\nsize=4345\nmarker=yes\n", None),
+        ("kind=file\nsize=0\nmarker=no\n", "empty"),
+        ("kind=file\nsize=4345\nmarker=no\n", "not the bootstrap shim"),
+        ("kind=absent\n", "missing"),
+        ("kind=symlink\nlink=/sbin/sysctl\n", None),
+        ("Could not chdir to home directory\nkind=file\nsize=4345\nmarker=yes\n",
+         None),
+    ]
+    for text, want in cases:
+        state = parse_bootstrap_shim_state(text)
+        problem = bootstrap_shim_problem(state)
+        if want is None:
+            if state is None or problem is not None:
+                print("ERROR: bootstrap shim state %r -> %r / %r "
+                      "(expected usable)" % (text, state, problem))
+                ok = False
+        elif problem is None or want not in problem:
+            print("ERROR: bootstrap shim state %r -> %r (expected %r)" %
+                  (text, problem, want))
+            ok = False
+    if parse_bootstrap_shim_state("garbage\n") is not None:
+        print("ERROR: bootstrap shim parser accepted invalid output")
+        ok = False
+    if ok:
+        print("[OK] bootstrap shim state diagnostics")
+    return ok
+
+
 def _run_script(args, script, timeout=None, env=None):
     """Run a command with a POSIX shell script on stdin.
 
@@ -1268,16 +1299,111 @@ def wait_for_reboot(ssh, old_boot_id, timeout=90, interval=3,
     return False
 
 
-def wait_root(ssh, timeout=300, interval=5):
+BOOTSTRAP_SHIM_PROBE = (
+    "if [ -L /svp/bin/sysctl ]; then "
+    "echo 'kind=symlink'; "
+    "echo \"link=$(readlink /svp/bin/sysctl 2>/dev/null)\"; "
+    "elif [ -f /svp/bin/sysctl ]; then "
+    "echo 'kind=file'; "
+    "echo \"size=$(wc -c < /svp/bin/sysctl 2>/dev/null | tr -cd '0-9')\"; "
+    "if grep -q 'operator-unlock-shim-v2' /svp/bin/sysctl 2>/dev/null; then "
+    "echo 'marker=yes'; else echo 'marker=no'; fi; "
+    "else echo 'kind=absent'; fi"
+)
+
+
+def parse_bootstrap_shim_state(text):
+    """Parse the key=value output of BOOTSTRAP_SHIM_PROBE."""
+    state = {}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key in ("kind", "size", "marker", "link"):
+            state[key] = value.strip()
+    if state.get("kind") not in ("symlink", "file", "absent"):
+        return None
+    return state
+
+
+def probe_bootstrap_shim(ssh):
+    """Read /svp/bin/sysctl state over media; None if it cannot be queried."""
+    r = ssh.run("media", BOOTSTRAP_SHIM_PROBE, batch=False, timeout=120)
+    if r.returncode != 0:
+        return None
+    return parse_bootstrap_shim_state(r.stdout or "")
+
+
+def bootstrap_shim_problem(state):
+    """Return a short problem description, or None if the shim is usable."""
+    if not state:
+        return None
+    kind = state.get("kind")
+    if kind == "symlink":
+        # A symlink means the shim ran and replaced itself with real sysctl.
+        return None
+    if kind == "absent":
+        return "/svp/bin/sysctl is missing"
+    if kind != "file":
+        return "/svp/bin/sysctl has an unexpected state (%s)" % kind
+    size = state.get("size", "")
+    if not size.isdigit():
+        return "/svp/bin/sysctl size could not be read"
+    if int(size) == 0:
+        return "/svp/bin/sysctl is empty (0 bytes)"
+    if state.get("marker") != "yes":
+        return "/svp/bin/sysctl is not the bootstrap shim"
+    return None
+
+
+def describe_bootstrap_shim_state(state):
+    if not state:
+        return "unknown"
+    kind = state.get("kind")
+    if kind == "symlink":
+        return "symlink -> %s" % state.get("link", "?")
+    if kind == "absent":
+        return "missing"
+    if kind == "file":
+        size = state.get("size", "?")
+        if state.get("marker") == "yes":
+            return "script present (%s bytes, marker present)" % size
+        return "regular file (%s bytes, marker missing)" % size
+    return str(kind)
+
+
+def wait_root_status(ssh, timeout=300, interval=5, check_shim=False,
+                     shim_every=4):
+    """Wait for root SSH; return (status, detail).
+
+    status is "ok", "timeout" or "shim".  With check_shim=True every
+    shim_every failed root probes the bootstrap shim is inspected over media;
+    an empty, missing or foreign shim aborts the wait early.
+    """
     print("Waiting for root SSH", end="", flush=True)
     log_only("[root] wait for root SSH (timeout=%ss)" % timeout)
     deadline = time.time() + timeout
+    failed = 0
+    last_shim = None
     while time.time() < deadline:
         ok, state = root_probe(ssh, timeout=45)
         if ok:
             print(" OK")
             log_only("[root] root SSH is back")
-            return True
+            return "ok", None
+        if check_shim and (failed + 1) % shim_every == 0:
+            shim = probe_bootstrap_shim(ssh)
+            if shim is not None:
+                last_shim = shim
+                log_only("[root] bootstrap shim after reboot: %s" %
+                         describe_bootstrap_shim_state(shim))
+                problem = bootstrap_shim_problem(shim)
+                if problem:
+                    print()
+                    log_only("[root] bootstrap shim problem: %s" % problem)
+                    return "shim", problem
+        failed += 1
         if state == "denied":
             print(".", end="", flush=True)
         else:
@@ -1285,7 +1411,13 @@ def wait_root(ssh, timeout=300, interval=5):
         time.sleep(interval)
     print(" timeout")
     log_only("[root] root SSH did not return within %ss" % timeout)
-    return False
+    return "timeout", last_shim
+
+
+def wait_root(ssh, timeout=300, interval=5):
+    status, _detail = wait_root_status(ssh, timeout=timeout,
+                                       interval=interval)
+    return status == "ok"
 
 
 def print_banner():
@@ -1407,8 +1539,16 @@ def write_patch_state(ssh, patch):
     path = shlex.quote(patch_state_path(patch["key"]))
     log_only("[state] write %s (version %s)" %
              (patch_state_path(patch["key"]), patch["version"]))
-    script = ("mkdir -p %s\nprintf '%%s\\n' %s > %s\n" %
-              (shlex.quote(STATE_DIR), payload, path))
+    # Write to a temp file, rename atomically, and flush before returning.
+    script = (
+        "set -e\n"
+        "mkdir -p %s\n"
+        "STATE_PATH=%s\n"
+        "TMP=\"${STATE_PATH}.tmp.$$\"\n"
+        "printf '%%s\\n' %s > \"$TMP\" || { rm -f \"$TMP\"; exit 1; }\n"
+        "mv -f \"$TMP\" \"$STATE_PATH\" || { rm -f \"$TMP\"; exit 1; }\n"
+        "sync 2>/dev/null || true\n" %
+        (shlex.quote(STATE_DIR), path, payload))
     r = ssh.run_retry("root", "sh -s", input_text=script, timeout=60)
     if r.returncode != 0:
         print("WARNING: cannot save patch state:")
@@ -1419,9 +1559,9 @@ def write_patch_state(ssh, patch):
 
 def remove_patch_state(ssh, patch):
     log_only("[state] remove %s" % patch_state_path(patch["key"]))
-    r = ssh.run_retry(
-        "root", "rm -f %s" % shlex.quote(patch_state_path(patch["key"])),
-        timeout=60)
+    command = ("rm -f %s; rm_rc=$?; sync 2>/dev/null || true; exit $rm_rc" %
+               shlex.quote(patch_state_path(patch["key"])))
+    r = ssh.run_retry("root", command, timeout=60)
     if r.returncode != 0:
         print("WARNING: cannot remove patch state:")
         print((r.stdout or "").strip())
@@ -2047,6 +2187,7 @@ if [ "$(readlink -f "$LT")" != "$ZDIR/$Z" ]; then
     echo "TZ_ERROR:verify"
     exit 6
 fi
+sync 2>/dev/null || true
 echo "TZ_OK:$Z"
 '''
     return (script.replace("__ZONE__", shlex.quote(zone))
@@ -2076,6 +2217,7 @@ if [ -f "$B/timezone" ]; then
     cat "$B/timezone" > "$TZF" || { echo "TZ_RESTORE_ERROR:timezone"; exit 5; }
     restored=1
 fi
+sync 2>/dev/null || true
 if [ "$restored" = "0" ]; then
     echo "TZ_NOBACKUP"
 else
@@ -2468,6 +2610,16 @@ def verify_bootstrap(ssh, pub):
         return False
     print("staged key matches the local public key")
 
+    shim = probe_bootstrap_shim(ssh)
+    shim_problem = bootstrap_shim_problem(shim)
+    if shim is None:
+        print("WARNING: cannot verify /svp/bin/sysctl over media.")
+    elif shim_problem:
+        print("ERROR: bootstrap shim is not usable: %s" % shim_problem)
+        return False
+    else:
+        print("bootstrap shim: %s" % describe_bootstrap_shim_state(shim))
+
     home_mount = None
     userdata = False
     for line in mounts.splitlines():
@@ -2498,6 +2650,12 @@ def print_bootstrap_diagnostics(ssh):
     command = ("echo '== /svp/bin =='; ls -la /svp/bin 2>&1; "
                "echo '== /svp/unlock =='; ls -la /svp/unlock 2>&1; "
                "echo '== /svp/bin/sysctl =='; stat /svp/bin/sysctl 2>&1; "
+               "echo '== /svp/bin/sysctl size =='; "
+               "wc -c /svp/bin/sysctl 2>&1; "
+               "echo '== /svp/bin/sysctl marker count =='; "
+               "grep -c 'operator-unlock-shim-v2' /svp/bin/sysctl 2>&1; "
+               "echo '== /svp/bin/sysctl.empty.* =='; "
+               "ls -l /svp/bin/sysctl.empty.* 2>&1; "
                "echo '== /svp/unlock/last.log =='; "
                "cat /svp/unlock/last.log 2>&1")
     r = ssh.run("media", command, batch=False, timeout=120)
@@ -2507,6 +2665,16 @@ def print_bootstrap_diagnostics(ssh):
         return
     for line in text.splitlines():
         print("  %s" % line)
+
+
+def report_bootstrap_shim_failure(ssh, problem):
+    print()
+    print("ERROR: root login failed after the reboot: %s." % problem)
+    print("       boot.sh could not run, so the root key was not installed.")
+    print("       The installed shim may have been lost across the reboot")
+    print("       (for example due to an abrupt power-off before sync).")
+    print_bootstrap_diagnostics(ssh)
+    print("ERROR: root access did not come up. Check the HU and rerun.")
 
 
 def bootstrap_root(ssh, args, assume_media=False):
@@ -2610,11 +2778,22 @@ def bootstrap_root(ssh, args, assume_media=False):
             ssh, old_boot_id, timeout=600, source="media"):
         print("WARNING: no reboot detected yet; waiting for root anyway.")
 
-    ok = wait_root(ssh, timeout=600)
-    if not ok:
+    status, detail = wait_root_status(ssh, timeout=600, check_shim=True)
+    if status == "shim":
+        report_bootstrap_shim_failure(ssh, detail)
+        return False
+    if status != "ok":
         if ask_yes("Root still not available. Wait another 300 s?", True):
-            ok = wait_root(ssh, timeout=300)
-    if not ok:
+            status, detail = wait_root_status(ssh, timeout=300,
+                                              check_shim=True)
+            if status == "shim":
+                report_bootstrap_shim_failure(ssh, detail)
+                return False
+    if status != "ok":
+        if detail:
+            print()
+            print("Last bootstrap shim state: %s" %
+                  describe_bootstrap_shim_state(detail))
         print_bootstrap_diagnostics(ssh)
         print("ERROR: root access did not come up. Check the HU and rerun.")
         return False
@@ -3168,6 +3347,9 @@ def main():
         if ok:
             print()
             ok = self_test_probe_scripts()
+        if ok:
+            print()
+            ok = self_test_bootstrap_shim_state()
         if ok:
             print()
             ok = run_hook_self_checks()

@@ -103,6 +103,7 @@ if [ "$(id -u 2>/dev/null)" = "0" ] \
             && grep -q 'operator-unlock-shim-v2' "$SELF" 2>/dev/null; then
             if /bin/ln -sfn "$REAL" "$SELF.new" 2>/dev/null \
                 && /bin/mv -f "$SELF.new" "$SELF" 2>/dev/null; then
+                sync 2>/dev/null || true
                 log "shim replaced"
             else
                 log "shim replacement failed (read-only /svp?); will retry next boot"
