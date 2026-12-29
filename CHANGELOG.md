@@ -7,6 +7,13 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.3.1] - 2026-12-29
+
+### Changed
+
+- Video-while-driving release rebased onto `main`, bringing in the bootstrap
+  diagnostics and `sync` hardening from v0.2.3 and v0.2.4.
+
 ## [v0.3.0] - 2026-12-18
 
 ### Added
