@@ -85,9 +85,10 @@ check "no-root: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "no-root: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "no-root: D installed" grep -Eq '^  D +: patched' "$OUT"
 check "no-root: E installed" grep -Eq '^  E +: patched' "$OUT"
+check "no-root: F installed" grep -Eq '^  F +: patched' "$OUT"
 check_first_apply "no-root: Fast Login first" "D) Fast Login"
 check "no-root: timezone +3" grep -q 'Etc/GMT-3' "$OUT"
-check_calls "no-root" 45
+check_calls "no-root" 48
 
 run_scenario root-one
 check "root-one: root present" grep -q 'root      : yes' "$OUT"
@@ -96,9 +97,10 @@ check "root-one: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "root-one: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "root-one: D installed" grep -Eq '^  D +: patched' "$OUT"
 check "root-one: E installed" grep -Eq '^  E +: patched' "$OUT"
+check "root-one: F installed" grep -Eq '^  F +: patched' "$OUT"
 check_first_apply "root-one: Fast Login first" "D) Fast Login"
 check "root-one: timezone restored" grep -q 'timezone  : Asia/Shanghai' "$OUT"
-check_calls "root-one" 30
+check_calls "root-one" 33
 
 run_scenario conflict
 check "conflict: root obtained" grep -q 'root      : yes' "$OUT"
@@ -107,8 +109,9 @@ check "conflict: B conflict" grep -q 'B (touch) : unknown' "$OUT"
 check "conflict: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "conflict: D installed" grep -Eq '^  D +: patched' "$OUT"
 check "conflict: E installed" grep -Eq '^  E +: patched' "$OUT"
+check "conflict: F installed" grep -Eq '^  F +: patched' "$OUT"
 check "conflict: conflict message" grep -q 'Skipping: unknown file version' "$OUT"
-check_calls "conflict" 42
+check_calls "conflict" 45
 
 run_scenario manual-reboot
 check "manual-reboot: root obtained" grep -q 'root      : yes' "$OUT"
@@ -117,9 +120,10 @@ check "manual-reboot: B installed" grep -q 'B (touch) : patched' "$OUT"
 check "manual-reboot: C installed" grep -Eq '^  C +: patched' "$OUT"
 check "manual-reboot: D installed" grep -Eq '^  D +: patched' "$OUT"
 check "manual-reboot: E installed" grep -Eq '^  E +: patched' "$OUT"
+check "manual-reboot: F installed" grep -Eq '^  F +: patched' "$OUT"
 check "manual-reboot: manual instruction" grep -q 'hold Music, Favorite' "$OUT"
 check "manual-reboot: diag mode" grep -q "End Diag Mode" "$OUT"
-check_calls "manual-reboot" 45
+check_calls "manual-reboot" 48
 
 run_scenario outdated
 check "outdated: status" grep -q 'Outdated' "$OUT"
@@ -138,6 +142,7 @@ run_scenario rollback-all
 check "rollback-all: A removed" grep -q 'A (GPS)   : original' "$OUT"
 check "rollback-all: D removed" grep -q 'D         : original' "$OUT"
 check "rollback-all: E removed" grep -Eq '^  E +: original' "$OUT"
+check "rollback-all: F removed" grep -Eq '^  F +: original' "$OUT"
 check_first_apply "rollback-all: normal first" "A) GPS/timezone"
 check_last_apply "rollback-all: Fast Login last" "D) Fast Login"
 check_calls "rollback-all" 40

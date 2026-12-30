@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "F",
+  "key": "bt_codecs",
+  "name": "Bluetooth A2DP codecs (AAC/LDAC)",
+  "version": "1.0.0",
+  "description": "Enables AAC-LC and LDAC for the A2DP sink in the stock Bluetooth stack by adding SupportMpeg24AAC=1 and SupportLDAC=1 to audioconfig.",
+  "order": 60,
+  "enabled": true,
+  "target": "/svp/etc/bluetooth/bin/audioconfig",
+  "backup_name": "audioconfig",
+  "original": "audioconfig.orig",
+  "patched": "audioconfig.patched",
+  "sha256": {
+    "original": "74f807ef5f8aa97d3408b33663060664ad5dbe8dd201e010bc7ef7482d88ed0b",
+    "patched": "fe1d2d83b1446ff7dd642145e72bb863d7a5e2af4dbd1ac25dfdd112fba2a155"
+  },
+  "build": {
+    "fs": "fs4",
+    "source": "/etc/bluetooth/bin/audioconfig",
+    "tool": "patch_bt_codecs.py"
+  }
+}

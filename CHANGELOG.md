@@ -7,6 +7,16 @@ and this project uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
 
+## [v0.3.2] - 2026-12-30
+
+### Added
+
+- `F) Bluetooth A2DP codecs (AAC/LDAC)` patch: enables AAC-LC and LDAC
+  reception on the A2DP sink by appending `SupportMpeg24AAC=1` and
+  `SupportLDAC=1` to `/svp/etc/bluetooth/bin/audioconfig`. The stock stack
+  and decoders (`libaac.so`, `libanwldac.so`) are already present; no binary
+  is patched.
+
 ## [v0.3.1] - 2026-12-29
 
 ### Changed

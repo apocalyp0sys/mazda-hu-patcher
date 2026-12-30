@@ -34,7 +34,9 @@ docker build -t mazda-tools .
    - **B) touch while driving** — `/svp/bin/svp.svc.engineering`;
    - **C) Callfix (loudness)** - re-asserts loudness OFF after a phone call;
    - **D) Fast Login** - masks `lightmediascanner.service` for root;
-   - **E) video while driving** - `/storage/app/sv.video/bin/video`.
+   - **E) video while driving** - `/storage/app/sv.video/bin/video`;
+   - **F) Bluetooth A2DP codecs (AAC/LDAC)** - enables AAC-LC and LDAC in the
+     stock Bluetooth stack (`/svp/etc/bluetooth/bin/audioconfig`).
 4. Shows a checkbox menu:
    - `[ ]` / `[x]` — not selected / selected; `[-]` — conflict;
    - numbers toggle a patch, `a` selects all, `n` clears, Enter applies,
@@ -80,6 +82,8 @@ Select patches (numbers toggle, a=all, n=none, Enter=apply, q=quit):
   [ ] 4) D) Fast Login                         Not installed
         install
   [ ] 5) E) video while driving (sv.video)      Not installed
+        install
+  [ ] 6) F) Bluetooth A2DP codecs (AAC/LDAC)   Not installed
         install
 Toggle: 1 3
 ...
@@ -306,6 +310,25 @@ If `media` has a non-empty password:
 - Rollback: restores the original `sv.video` binary from the verified
   backup. Restart the video app or reboot to activate.
 
+### F) Bluetooth A2DP codecs (AAC/LDAC)
+
+- File: `/svp/etc/bluetooth/bin/audioconfig`
+- Original: `74f807ef5f8aa97d3408b33663060664ad5dbe8dd201e010bc7ef7482d88ed0b`
+- Patch: `fe1d2d83b1446ff7dd642145e72bb863d7a5e2af4dbd1ac25dfdd112fba2a155`
+- Change: appends two keys while preserving the original content and CRLF
+  line endings:
+  - `SupportMpeg24AAC=1` — AAC-LC;
+  - `SupportLDAC=1` — LDAC.
+- Why: the stock Marvell/ANW Bluetooth stack already negotiates AAC/LDAC and
+  ships the decoders (`/svp/lib/aw/libaac.so`, `libanwldac.so`); the codecs
+  are disabled only because `GetExtraSettingConfig` defaults missing keys in
+  `audioconfig` to `0`. No binary or service is patched.
+- Scope: the HU is an A2DP sink (the phone is the source), so only decoders
+  are needed. The decoded PCM still goes through PulseAudio `Music`, which
+  keeps the output at 48 kHz; LDAC 96 kHz is resampled to 48 kHz.
+- Rollback: restores the original `audioconfig` from the verified backup.
+  Reboot to activate the change or the rollback.
+
 ## Payload files and rebuild
 
 Every patch is a self-contained directory with a `patch.json` manifest.
@@ -333,11 +356,23 @@ patches/
 │   ├── verify.sh
 │   ├── svp-callfix
 │   └── svp-callfix.service
-└── D-fast-login/
+├── D-fast-login/
+│   ├── patch.json
+│   ├── hook.py
+│   ├── README.md
+│   └── verify.sh
+├── E-video-while-driving/
+│   ├── patch.json
+│   ├── patch_video_speedlimit.py
+│   ├── verify.sh
+│   ├── video.orig
+│   └── video.patched
+└── F-bt-a2dp-codecs/
     ├── patch.json
-    ├── hook.py
-    ├── README.md
-    └── verify.sh
+    ├── patch_bt_codecs.py
+    ├── verify.sh
+    ├── audioconfig.orig
+    └── audioconfig.patched
 ```
 
 Manifests drive the status table, install/rollback flow, local validation and
@@ -369,10 +404,10 @@ ready for GitHub Releases:
 ```sh
 docker run --rm -v "$PWD:/work" -w /work mazda-tools \
     sh build-release.sh
-# dist/hu-patcher-v0.3.1.zip
+# dist/hu-patcher-v0.3.2.zip
 ```
 
-The version comes from the `VERSION` file (`v0.3.1`), then from `git describe`
+The version comes from the `VERSION` file (`v0.3.2`), then from `git describe`
 as a fallback. Override it with `VERSION`, for example:
 
 ```sh

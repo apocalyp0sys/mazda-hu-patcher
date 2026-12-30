@@ -38,12 +38,18 @@ patcher/
     │   ├── hook.py
     │   ├── README.md
     │   └── verify.sh
-    └── E-video-while-driving/
+    ├── E-video-while-driving/
+    │   ├── patch.json
+    │   ├── patch_video_speedlimit.py
+    │   ├── verify.sh
+    │   ├── video.orig
+    │   └── video.patched
+    └── F-bt-a2dp-codecs/
         ├── patch.json
-        ├── patch_video_speedlimit.py
+        ├── patch_bt_codecs.py
         ├── verify.sh
-        ├── video.orig
-        └── video.patched
+        ├── audioconfig.orig
+        └── audioconfig.patched
 ```
 
 ## Manifest format
